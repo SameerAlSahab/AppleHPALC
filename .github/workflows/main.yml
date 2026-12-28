@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      JOB_TYPE: BUILD
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Clone MacKernelSDK if missing
+        run: |
+          [ -d MacKernelSDK ] || git clone --depth 1 https://github.com/acidanthera/MacKernelSDK.git
+
+      - name: CI Bootstrap
+        run: |
+          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/ocbuild/master/ci-bootstrap.sh) && eval "$src" || exit 1
+
+      - name: Lilu Bootstrap
+        run: |
+          src=$(/usr/bin/curl -Lfs https://raw.githubusercontent.com/acidanthera/Lilu/master/Lilu/Scripts/bootstrap.sh) && eval "$src" || exit 1
+
+      - name: Build kext
+        run: xcodebuild -jobs 1 -configuration Release -arch x86_64
+
+      - name: Build mute LED helper
+        run: |
+          clang -arch x86_64 -mmacosx-version-min=10.13 -O2 -Wall \
+            -framework IOKit -framework CoreAudio -framework CoreFoundation \
+            extras/hp-mute-led.c -o build/hp-mute-led
+
+      - name: Package
+        run: |
+          mkdir dist
+          cp -R build/Release/AppleALC.kext dist/
+          cp build/hp-mute-led extras/*.sh extras/*.plist README.md dist/
+          cd dist && zip -qry ../HP-EliteBook-1030-G2-x360-AppleALC.zip .
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HP-EliteBook-1030-G2-x360-AppleALC
+          path: HP-EliteBook-1030-G2-x360-AppleALC.zip
+          if-no-files-found: error
