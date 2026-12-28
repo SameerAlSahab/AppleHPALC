@@ -10,6 +10,7 @@ jobs:
     runs-on: macos-latest
     env:
       JOB_TYPE: BUILD
+      PROJECT_TYPE: KEXT
     steps:
       - uses: actions/checkout@v5
 
